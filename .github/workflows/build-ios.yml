@@ -86,7 +86,7 @@ jobs:
           "$BOOTDIR/jdk-26.0.2.1+1/Contents/Home/bin/java" -version
 
       - name: Restore build caches
-        uses: actions/cache@v4
+        uses: actions/cache/restore@v4
         with:
           path: |
             ~/Library/Caches/tvbox-ffmpeg
@@ -94,13 +94,12 @@ jobs:
             ~/Library/Caches/tvbox-sherpa-onnx
             ~/Library/Caches/tvbox-mpv
             ~/Library/Caches/tvbox-nodejs-mobile
-            build/apple-runtime
             build/AppleRuntime
             build/ApplePython
             build/JavaHost
           key: tvbox-${{ github.run_id }}-${{ github.run_attempt }}
           restore-keys: |
-            tvbox-
+            tvbox-fw-
 
       - name: Build Java host
         run: Scripts/build-java-host.sh
@@ -113,14 +112,72 @@ jobs:
           MPV_SLICES="ios" Scripts/build-apple-mpv.sh
           AETHER=0 Scripts/build-apple-aether.sh
 
+      - name: Save framework caches
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            ~/Library/Caches/tvbox-ffmpeg
+            ~/Library/Caches/tvbox-libass
+            ~/Library/Caches/tvbox-sherpa-onnx
+            ~/Library/Caches/tvbox-mpv
+            ~/Library/Caches/tvbox-nodejs-mobile
+          key: tvbox-fw-${{ github.run_id }}-1
+
       - name: Build on-device JVM runtime
         run: |
-          Scripts/build-apple-jvm.sh ios
-          Scripts/build-apple-native-bindings.sh ios
-          APPLE_RUNTIME_HOST_JDK="$PWD/build/apple-runtime/boot-jdk/jdk-26.0.2.1+1/Contents/Home" Scripts/package-apple-runtime.sh ios
+          set -e
+          VER="$(cat Runtime/AppleRuntime/runtime-version)"
+          if [ -f build/AppleRuntime/iphoneos/runtime-version ] && [ "$(cat build/AppleRuntime/iphoneos/.built-for 2>/dev/null || true)" = "$VER" ]; then
+            echo "JVM runtime already built for $VER; skipping"
+          else
+            if ! Scripts/build-apple-jvm.sh ios; then
+              echo "===== JVM configure/make log tail ====="
+              tail -n 120 build/apple-runtime/openjdk-mobile/build/ios-aarch64-zero-release/config.log 2>/dev/null || true
+              exit 1
+            fi
+            Scripts/build-apple-native-bindings.sh ios
+            APPLE_RUNTIME_HOST_JDK="$PWD/build/apple-runtime/boot-jdk/jdk-26.0.2.1+1/Contents/Home" Scripts/package-apple-runtime.sh ios
+            echo "$VER" > build/AppleRuntime/iphoneos/.built-for
+          fi
+
+      - name: Save runtime cache
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            ~/Library/Caches/tvbox-ffmpeg
+            ~/Library/Caches/tvbox-libass
+            ~/Library/Caches/tvbox-sherpa-onnx
+            ~/Library/Caches/tvbox-mpv
+            ~/Library/Caches/tvbox-nodejs-mobile
+            build/AppleRuntime
+            build/ApplePython
+            build/JavaHost
+          key: tvbox-fw-${{ github.run_id }}-2
 
       - name: Build on-device Python runtime
-        run: Scripts/build-apple-python.sh ios
+        run: |
+          set -e
+          if [ -f build/ApplePython/iphoneos/.built ]; then
+            echo "Python runtime already built; skipping"
+          else
+            Scripts/build-apple-python.sh ios
+            mkdir -p build/ApplePython/iphoneos
+            touch build/ApplePython/iphoneos/.built
+          fi
+
+      - name: Save full build cache
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            ~/Library/Caches/tvbox-ffmpeg
+            ~/Library/Caches/tvbox-libass
+            ~/Library/Caches/tvbox-sherpa-onnx
+            ~/Library/Caches/tvbox-mpv
+            ~/Library/Caches/tvbox-nodejs-mobile
+            build/AppleRuntime
+            build/ApplePython
+            build/JavaHost
+          key: tvbox-fw-${{ github.run_id }}-3
 
       - name: Generate project and build unsigned IPA
         env:

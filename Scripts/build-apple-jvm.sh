@@ -50,11 +50,27 @@ SUPPORT="$WORK/support/support"
 "$ROOT/Scripts/build-apple-libffi.sh" "$TARGET"
 FFI="$WORK/libffi-$TARGET-3.4.8/install"
 cd "$SOURCE"
+# The OpenJDK configure script expects the cross compilers named after the target
+# (aarch64-macos-ios-clang / aarch64-macos-ios-clang++); on an Intel (x86_64) Mac the
+# default clang targets x86_64, so wrap the SDK's clang with `-arch arm64` and put the
+# wrappers first in PATH, and pass `-arch arm64` in the extra flags as well.
+TOOLBIN="$WORK/toolchain-$TARGET"
+rm -rf "$TOOLBIN"; mkdir -p "$TOOLBIN"
+cat > "$TOOLBIN/aarch64-macos-ios-clang" <<EOS
+#!/bin/sh
+exec "$(xcrun --sdk "$SDK" --find clang)" -arch arm64 "\$@"
+EOS
+cat > "$TOOLBIN/aarch64-macos-ios-clang++" <<EOS
+#!/bin/sh
+exec "$(xcrun --sdk "$SDK" --find clang++)" -arch arm64 "\$@"
+EOS
+chmod +x "$TOOLBIN/aarch64-macos-ios-clang" "$TOOLBIN/aarch64-macos-ios-clang++"
+export PATH="$TOOLBIN:$PATH"
 sh configure --with-conf-name="$CONF" --disable-warnings-as-errors \
   --openjdk-target=aarch64-macos-ios --with-jvm-variants=zero --with-boot-jdk="$BOOT" \
   --with-libffi-include="$FFI/include" --with-libffi-lib="$FFI/lib" \
   --with-cups-include="$SUPPORT/cups-2.3.6" --with-sysroot="$SYSROOT" \
-  --with-extra-cflags="$MINIMUM" --with-extra-cxxflags="$MINIMUM" --with-extra-ldflags="$MINIMUM"
+  --with-extra-cflags="$MINIMUM -arch arm64" --with-extra-cxxflags="$MINIMUM -arch arm64" --with-extra-ldflags="$MINIMUM -arch arm64"
 # Keep java-only targets separate: OpenJDK otherwise skips native prerequisites
 # for the entire make invocation, including static-libs-image.
 make CONF="$CONF" JOBS="${JOBS:-4}" hotspot-static-libs java.base-static-libs java.management-static-libs

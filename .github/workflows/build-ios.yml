@@ -229,5 +229,5 @@ jobs:
           RECENT=$(gh api "repos/$REPO/actions/workflows/build-ios.yml/runs?per_page=100" --jq '[.workflow_runs[] | select((.created_at | fromdateiso8601) > (now - 28800))] | length')
           echo "runs created in last 8h: $RECENT"
           if [ "$RECENT" -ge 40 ]; then echo "too many attempts in 8h, stopping auto-retry"; exit 0; fi
-          gh workflow run build-ios.yml --ref main
+          gh api -X POST "repos/$REPO/actions/workflows/build-ios.yml/dispatches" -f ref=main
           echo "Redispatched build-ios.yml"

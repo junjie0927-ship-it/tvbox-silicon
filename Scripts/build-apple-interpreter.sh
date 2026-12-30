@@ -35,7 +35,33 @@ case "$TARGET" in
 esac
 if [ "$TARGET" != macos ]; then FLAGS+=(-DCMAKE_OSX_ARCHITECTURES=arm64 -DCMAKE_OSX_DEPLOYMENT_TARGET=17.0); fi
 OUTPUT="$WORK/unicorn-tci-$TARGET"
-cmake -S "$SOURCE" -B "$OUTPUT" "${FLAGS[@]}"
+# On an Intel (x86_64) Mac the vendored QEMU configure probes the host compiler,
+# decides the host is x86_64 and injects "-arch x86_64" into QEMU_CFLAGS/QEMU_LDFLAGS.
+# That conflicts with the iOS cross flags above ("-target arm64-apple-ios17.0"), so
+# its compiler probe cannot link. Wrap the system compiler and drop the host-only
+# x86_64 arch pair; all other flags pass through unchanged.
+CCWRAP="$WORK/toolchain-unicorn/cc"
+mkdir -p "$(dirname "$CCWRAP")"
+cat > "$CCWRAP" <<'EOS'
+#!/bin/bash
+args=(); skip_arch=0
+for a in "$@"; do
+  if [ "$skip_arch" = 1 ]; then
+    skip_arch=0
+    if [ "$a" != "x86_64" ]; then args+=("-arch" "$a"); fi
+    continue
+  fi
+  if [ "$a" = "-arch" ]; then skip_arch=1; else args+=("$a"); fi
+done
+exec /usr/bin/cc "${args[@]}"
+EOS
+chmod +x "$CCWRAP"
+FLAGS+=("-DCMAKE_C_COMPILER=$CCWRAP")
+if ! cmake -S "$SOURCE" -B "$OUTPUT" "${FLAGS[@]}"; then
+  echo "===== unicorn configure diagnostics ====="
+  tail -n 100 "$OUTPUT/config.log" 2>/dev/null || true
+  exit 1
+fi
 cmake --build "$OUTPUT" -j "${JOBS:-4}"
 # Fail closed if a cached configuration accidentally chose the JIT backend.
 grep -q '^UNICORN_INTERPRETER:BOOL=ON$' "$OUTPUT/CMakeCache.txt"

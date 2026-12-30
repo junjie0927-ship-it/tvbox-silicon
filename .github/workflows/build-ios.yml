@@ -202,3 +202,32 @@ jobs:
           name: Yingxia-custom-unsigned-ipa
           path: Yingxia-custom-unsigned.ipa
           if-no-files-found: error
+
+  retry-when-no-runner:
+    needs: build
+    if: always() && needs.build.result != 'success'
+    runs-on: ubuntu-latest
+    permissions:
+      actions: write
+      contents: read
+    steps:
+      - name: Redispatch if the build job never got a macOS runner
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          RUN_ID: ${{ github.run_id }}
+        run: |
+          set -euo pipefail
+          JID=$(gh api "repos/$REPO/actions/runs/$RUN_ID/jobs" --jq '.jobs[] | select(.name == "build") | .id' | head -1)
+          if [ -z "$JID" ]; then echo "no build job found"; exit 0; fi
+          STEPS=$(gh api "repos/$REPO/actions/jobs/$JID" --jq '.steps | length')
+          echo "build job $JID concluded=${{ needs.build.result }} steps=$STEPS"
+          if [ "$STEPS" -gt 0 ]; then
+            echo "Build actually ran on a runner; not auto-retrying (real failure to inspect)."
+            exit 0
+          fi
+          RECENT=$(gh api "repos/$REPO/actions/workflows/build-ios.yml/runs?per_page=100" --jq '[.workflow_runs[] | select((.created_at | fromdateiso8601) > (now - 28800))] | length')
+          echo "runs created in last 8h: $RECENT"
+          if [ "$RECENT" -ge 40 ]; then echo "too many attempts in 8h, stopping auto-retry"; exit 0; fi
+          gh workflow run build-ios.yml --ref main
+          echo "Redispatched build-ios.yml"

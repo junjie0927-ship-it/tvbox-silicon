@@ -54,7 +54,6 @@ struct WatchNowPhonePage: View {
                         }
                         LazyVStack(alignment: .leading, spacing: 30) {
                             // A holiday's greeting and picks lead the rows while it lasts.
-                            FestivalShelf()
                             rows { id in withAnimation(.smooth) { scroller.scrollTo(id, anchor: .top) } }
                         }
                     }

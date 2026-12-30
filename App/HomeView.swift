@@ -70,7 +70,7 @@ struct HomeView: View {
         // The comics and novels rows go with their own sections, which are away while nothing is subscribed there.
         let away = Set(store.hiddenSections)
         let comicRows: Set<HomeSection> = [.mangaRecent, .mangaFavorites], novelRows: Set<HomeSection> = [.novelRecent, .novelFavorites]
-        return Set(HomeSection.allCases.filter {
+        return Set(HomeSection.available.filter {
             layout.shows($0.rawValue) && !(comicRows.contains($0) && away.contains(.manga)) && !(novelRows.contains($0) && away.contains(.novels))
         })
     }
@@ -86,7 +86,7 @@ struct HomeView: View {
     private var showsNovelRecent: Bool { shownSections.contains(.novelRecent) }
     private var showsMangaFavorites: Bool { shownSections.contains(.mangaFavorites) }
     private var showsNovelFavorites: Bool { shownSections.contains(.novelFavorites) }
-    private var showsLiveTV: Bool { store.watchNowLayout.shows(HomeSection.liveTV.rawValue) }
+    private var showsLiveTV: Bool { false }
 
     private var classic: some View {
         // The column width, not the placeholders' own width. A row of fixed cards is wider than the
@@ -172,8 +172,6 @@ struct HomeView: View {
         VStack(alignment: .leading, spacing: Layout.sectionSpacing) {
             if let config = store.subscription {
                 #if !os(tvOS)
-                // A holiday's greeting and picks lead the rows while it lasts (inside this page's own margins).
-                FestivalShelf(gutter: 0)
                 #endif
                 // In the viewer's order, with the sources they added (#3808).
                 ForEach(store.watchNowRows(config, shown: shownSections)) { row in
@@ -798,10 +796,10 @@ private enum PosterSurface {
 enum HomeSection: String, CaseIterable, Identifiable {
     case upNext, continueWatching, pinnedSources, recommendations, favorites, mangaRecent, novelRecent, mangaFavorites, novelFavorites, liveTV
     var id: String { rawValue }
-    /// The sections Watch Now has.
-    static var available: [HomeSection] { allCases }
+    /// The sections Watch Now has: trimmed build keeps only the video rows (no comics, novels or live TV).
+    static var available: [HomeSection] { [.upNext, .continueWatching, .pinnedSources, .recommendations, .favorites] }
     /// The sections that are rows, in their default order: Up Next is the page's top, not a row.
-    static var rowIDs: [String] { allCases.filter { $0 != .upNext }.map(\.rawValue) }
+    static var rowIDs: [String] { available.filter { $0 != .upNext }.map(\.rawValue) }
     var title: String {
         switch self {
         case .upNext: L10n.text("Up Next")
@@ -860,9 +858,6 @@ struct WatchNowSettingsView: View {
                 .settingsSwitch()
                 #endif
             }
-            #if !os(tvOS)
-            FollowAlertsSettingsGroup()
-            #endif
         }
         .watchNowEditing()
     }

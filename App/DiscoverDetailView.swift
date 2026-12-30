@@ -575,7 +575,6 @@ struct DiscoverDetailView: View {
             }.buttonStyle(.plain).accessibilityLabel(L10n.text("Trailer"))
                 .accessibilityIdentifier("discover.detail.playTrailer")
         }
-        watchTogetherButton
         // Write a note about it: the Recommend page, one tap from the title (the Share menu has it too, which is where a
         // phone finds it when a trailer takes the room beside Play).
         if AccountStore.shared.signedIn, compactActions || Self.roomy || details?.trailer?.site != "IMDb" {
@@ -596,15 +595,8 @@ struct DiscoverDetailView: View {
         true
         #endif
     }
-    /// A room for this title: friends join by link, and everyone plays it from their own sources.
-    private var watchTogetherButton: some View {
-        Button { watchTogether() } label: {
-            Image(systemName: watchTogetherSymbol).modifier(DiscoverRoundPlate(size: 19))
-                .glassSurface(.regular, in: Circle())
-        }.buttonStyle(.plain).help(L10n.text("Watch Together")).accessibilityLabel(L10n.text("Watch Together"))
-            .accessibilityIdentifier("discover.detail.watchTogether")
-    }
-    private func watchTogether() { WatchTogether.shared.open(WatchTitle(followItem, details: details, season: seasonNumber), copy: nil, store: store) }
+    // Trimmed build: Watch Together is removed.
+    private func watchTogether() {}
 
     #if !os(tvOS)
     private var plainTitle: String {
@@ -2501,9 +2493,6 @@ extension DiscoverDetailView {
                     }
                     .buttonStyle(DiscoverTVActionStyle(height: 82, font: 30))
                     .accessibilityIdentifier(embedPlay.canPlay ? "discover.play" : "discover.findSources")
-                        Button { watchTogether() } label: { Image(systemName: watchTogetherSymbol) }
-                            .buttonStyle(DiscoverTVActionStyle(height: 82, font: 28, padding: 24))
-                            .accessibilityLabel(L10n.text("Watch Together")).accessibilityIdentifier("discover.detail.watchTogether")
                     }
                     HStack(spacing: 6) {
                         if details?.trailer != nil {

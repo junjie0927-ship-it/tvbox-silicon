@@ -35,7 +35,8 @@ public enum Trakt {
         return Credentials(info: Bundle.main.infoDictionary)
     }()
     /// Whether this build can sign in to Trakt.
-    public static var isAvailable: Bool { credentials != nil }
+    // Trimmed build: Trakt is removed.
+    public static var isAvailable: Bool { false }
 
     /// Debug builds can point at a local server: `-qaTrakt http://127.0.0.1:8791`.
     static func base(for path: String) -> URL {

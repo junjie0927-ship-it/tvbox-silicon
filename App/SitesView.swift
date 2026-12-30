@@ -5327,10 +5327,10 @@ struct VideoDetailView: View {
                 ViewThatFits(in: .horizontal) {
                     #if os(iOS)
                     // Change Source named where there is room (an iPad): the bare magnifying glass wasn't found (#3728).
-                    HStack(spacing: 10) { playButton(first, continuation: continues); watchTogetherButton(first); downloadButton(iconOnly: false); videoFavoriteButton; searchOtherSourcesButton(labeled: true) }
+                    HStack(spacing: 10) { playButton(first, continuation: continues); downloadButton(iconOnly: false); videoFavoriteButton; searchOtherSourcesButton(labeled: true) }
                     #endif
-                    HStack(spacing: 10) { playButton(first, continuation: continues); watchTogetherButton(first); downloadButton(iconOnly: false); videoFavoriteButton; searchOtherSourcesButton() }
-                    HStack(spacing: 10) { playButton(first, continuation: continues); watchTogetherButton(first); downloadButton(iconOnly: true); videoFavoriteButton; searchOtherSourcesButton() }
+                    HStack(spacing: 10) { playButton(first, continuation: continues); downloadButton(iconOnly: false); videoFavoriteButton; searchOtherSourcesButton() }
+                    HStack(spacing: 10) { playButton(first, continuation: continues); downloadButton(iconOnly: true); videoFavoriteButton; searchOtherSourcesButton() }
                 }
             } else {
                 // No episodes to play, but the title can still be saved and sought on another source (#5490, #2434).
@@ -5467,18 +5467,12 @@ struct VideoDetailView: View {
 
     /// A room for this title, from this source for the viewer and from their own for everyone else.
     private func watchTogetherButton(_ episode: Episode) -> some View {
-        let title = L10n.text("Watch Together")
-        return Button { watchTogether(episode) } label: { Text(Image(systemName: watchTogetherSymbol)).font(.headline).lineLimit(1).fixedSize() }
-            .controlButton().appControlSize(.large)
-            .accessibilityLabel(title).help(title)
-            .accessibilityIdentifier("detail.watchTogether")
+        // Trimmed build: Watch Together is removed.
+        return EmptyView()
     }
-    /// Watch Together on a Bilibili video's page.
-    var bilibiliTogether: (() -> Void)? { headlineEpisode.map { headline in { watchTogether(headline.episode) } } }
-    private func watchTogether(_ episode: Episode) {
-        let video = currentVideo()
-        WatchTogether.shared.open(WatchTitle(video, details: tmdb.details).at(episode, in: video), copy: WatchCopy(client: client, video: video, episode: episode), store: store)
-    }
+    /// Watch Together is removed in this build.
+    var bilibiliTogether: (() -> Void)? { nil }
+    private func watchTogether(_ episode: Episode) {}
     /// Change Source beside Play, Cache and the heart (`changeSource`).
     /// `labeled`: with its name, Change Source, where the row has room.
     private func searchOtherSourcesButton(labeled: Bool = false) -> some View {
@@ -8287,10 +8281,6 @@ extension VideoDetailView {
                 VStack(alignment: .leading, spacing: 22) {
                     bilibiliTVPlay
                     HStack(alignment: .top, spacing: 16) {
-                        tvPlate("person.2", caption: L10n.text("Together"), id: "detail.watchTogether", focus: .together) {
-                            if let episode = headlineEpisode?.episode { watchTogether(episode) }
-                        }
-                        .disabled(headlineEpisode == nil)
                         tvPlate("arrow.down.circle", caption: L10n.text("Cache"), id: "detail.download", focus: .download) {
                             choosingDownloads = true
                         }
@@ -8654,10 +8644,6 @@ extension VideoDetailView {
             VStack(alignment: .leading, spacing: 18) {
                 macPlay
                 HStack(alignment: .top, spacing: 6) {
-                    MacPlate(symbol: "person.2", caption: L10n.text("Together"), id: "detail.watchTogether") {
-                        if let episode = headlineEpisode?.episode { watchTogether(episode) }
-                    }
-                    .disabled(headlineEpisode == nil).help(L10n.text("Watch Together"))
                     MacPlate(symbol: "arrow.down.circle", caption: L10n.text("Cache"), id: "detail.download") { choosingDownloads = true }
                         .disabled(detail?.episodes.isEmpty ?? true)
                     // The heart needs no episodes (#5490): a title whose source gave no lines can still be

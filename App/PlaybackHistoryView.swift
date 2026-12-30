@@ -43,7 +43,8 @@ struct PlaybackHistoryView: View {
     }
     /// Whether the history holds more than one kind, so splitting them helps (#6933, #3059).
     private var showsKindFilter: Bool {
-        let kinds = [HistoryKind.videos, .music, .audiobooks].filter { kind in
+        // Trimmed build: music and audiobook history no longer exist; the kind chips never show.
+        let kinds = [HistoryKind.videos].filter { kind in
             visibleEntries.contains { kind.keeps($0, store: store) }
         }
         return kinds.count > 1
@@ -1010,7 +1011,7 @@ private enum HistoryKind: String, CaseIterable, Identifiable {
     /// judged by the source's name.
     @MainActor func keeps(_ entry: PlaybackHistoryEntry, store: Store) -> Bool {
         switch self {
-        case .all: return true
+        case .all: return !Self.isMusic(entry, store: store) && !Self.isAudiobook(entry, store: store)
         case .videos: return !Self.isMusic(entry, store: store) && !Self.isAudiobook(entry, store: store)
         case .music: return Self.isMusic(entry, store: store) && !Self.isAudiobook(entry, store: store)
         case .audiobooks: return Self.isAudiobook(entry, store: store)

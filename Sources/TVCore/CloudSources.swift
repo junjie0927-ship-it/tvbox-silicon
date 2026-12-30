@@ -65,6 +65,12 @@ public enum CloudSources {
 }
 
 extension Subscription {
+    /// This personal trimmed build keeps only on-demand sources from the viewer's subscriptions:
+    /// no Bilibili site, no cloud-drive (Cloud Files) sources and no live playlists.
+    public func trimmedForBuild() -> Subscription {
+        let kept = sites.filter { !$0.isBilibili && !$0.isCloudFiles && $0.key != Bilibili.siteKey }
+        return Subscription(origin: origin, importedAt: importedAt, sites: kept, lives: [], raw: raw)
+    }
     /// Adds only drives the viewer configured in Cloud Files.
     public func withCloudFiles() -> Subscription {
         let extra = CloudFilesSource.sites().filter { site in !sites.contains { $0.key == site.key } }

@@ -378,10 +378,19 @@ enum FileImportOutcome: Sendable { case imported, failed, cancelled }
     /// Episodes this long or shorter (short dramas, clips) have the next one resolved while they play. A longer one's
     /// is resolved 30 seconds before its end for the queue, as before.
     static let nextAheadLength: Double = 10 * 60
+    /// Sections and features removed from this personal trimmed build: hidden everywhere and never opened.
+    nonisolated static let removedSections: [AppSection] = [.live, .music, .podcasts, .audiobooks, .manga, .novels, .rss, .files, .messages, .festival, .activity1, .activity2, .activity3]
+    /// Only on-demand favorites stay: videos and episodes (no live channels, songs or cloud files).
+    nonisolated static let keptFavoriteKinds: Set<FavoriteKind> = [.video, .episode]
     var section: AppSection = .home {
         // Leaving Search spends its way back: opened again from the sidebar or its own tab, it has no page to
         // return to, and its back button clears the words instead of jumping to an old section (#5849).
         didSet {
+            if Self.removedSections.contains(section) {
+                let back: AppSection = oldValue != section && !Self.removedSections.contains(oldValue) ? oldValue : .home
+                if section != back { section = back }
+                return
+            }
             if oldValue == .search, section != .search { sectionBeforeSearch = nil }
             if section != oldValue { ScreenTrail.section(section); previousSection = oldValue }
             noteOpenedPage(section)
@@ -530,7 +539,7 @@ enum FileImportOutcome: Sendable { case imported, failed, cancelled }
     var automaticHiddenSections: [AppSection] {
         // Cloud Files is part of Sources now: a signed-in drive's tile there opens its files. The section stays so saved
         // tab orders and launch pages still read; it is never listed.
-        var hidden: [AppSection] = extrasUnlocked || !lxSources.isEmpty ? [.files] : [.music, .files]
+        var hidden: [AppSection] = Self.removedSections
         // Novels/Manga stay findable once extras are unlocked (their welcome pages explain adding a source,
         // #6091), and while the shelf still holds books even if every list was deleted.
         if !extrasUnlocked, MangaStore.shared.repositories.isEmpty, MangaStore.shared.sources.isEmpty,
@@ -718,6 +727,7 @@ enum FileImportOutcome: Sendable { case imported, failed, cancelled }
             present.contains("\(video.origin.absoluteString)|\(video.sourceKey)") || drives.contains(video.sourceKey)
         }
         let items = favorites.items.filter { item in
+            guard Self.keptFavoriteKinds.contains(item.kind) else { return false }
             switch item {
             case .video(let video): opens(video)
             case .episode(let episode): opens(episode.video)
@@ -2766,7 +2776,7 @@ enum FileImportOutcome: Sendable { case imported, failed, cancelled }
         // Only an explicitly enabled subscription may supply service metadata. Ignore the old automatic cache.
         CloudSources.current = enabled.first(where: CloudSources.accepts)
         // Sources under the viewer's own names (#7202), so every place that names one says it.
-        subscription = Subscription.merge(enabled)?.withCloudFiles().withLivePlugins().withAliases(sourceAliases)
+        subscription = Subscription.merge(enabled)?.withCloudFiles().withLivePlugins().withAliases(sourceAliases).trimmedForBuild()
         HostRedirects.shared.update(subscription?.hostRedirects ?? [])
         EncryptedDNS.shared.update(subscription?.dohProviders ?? [])
         refreshOtherProfileExtras()

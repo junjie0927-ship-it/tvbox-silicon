@@ -138,19 +138,15 @@ import TVCore
     /// A sidebar's or tab bar's sections with the Holidays tab put where it goes. Dragging it in Edit Tab Bar saves its
     /// place in the order and sets Holiday Page to match (`HolidayTab`).
     func placing(_ sections: [AppSection]) -> [AppSection] {
-        placedActivities.reduce(HolidayTab.order(.festival, at: tab, in: sections)) { HolidayTab.order($1.section, at: $1.place, in: $0) }
+        // Trimmed build: no holiday or website-activity tabs are placed.
+        sections
     }
 
     #if os(iOS)
     /// The phone's tab bar and More with the Holidays tab put where it goes.
     func placing(_ tabs: PhoneTabs, slots: Int) -> PhoneTabs {
-        let placed = HolidayTab.arrange(.festival, at: tab, bar: tabs.bar, more: tabs.more, slots: slots)
-        // One visiting tab at a time in the bar, the holiday's first: another would push that one out. The rest are in More.
-        let all = placedActivities.reduce(placed) { tabs, activity in
-            let taken = tabs.bar.contains { $0 == .festival || AppSection.activities.contains($0) }
-            return HolidayTab.arrange(activity.section, at: taken ? .more : activity.place, bar: tabs.bar, more: tabs.more, slots: slots)
-        }
-        return PhoneTabs(bar: all.bar, more: all.more, trimmed: tabs.trimmed)
+        // Trimmed build: no holiday or website-activity tabs are placed.
+        tabs
     }
     #endif
 

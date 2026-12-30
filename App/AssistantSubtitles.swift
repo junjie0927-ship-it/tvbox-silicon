@@ -61,7 +61,8 @@ extension SubtitleTranslationEngine: Identifiable {
 
     static let key = "subtitles.translationEngine"
     /// Apple's Translation runs here (`SubtitleTranslationSetup`).
-    static var onDeviceAvailable: Bool { SubtitleTranslation.translator != nil }
+    // Trimmed build: AI subtitle translation is removed.
+    static var onDeviceAvailable: Bool { false }
     @MainActor static var assistantAvailable: Bool { AgentSettings.isEnabled && AgentSettings.connection != nil }
 
     /// The viewer's choice, if any.

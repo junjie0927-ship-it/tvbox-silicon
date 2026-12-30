@@ -152,7 +152,10 @@ struct WatchStation {
     // MARK: Coming and going
 
     /// Watch Together on a title's page. `copy`: the page's own, when it plays from a source already.
+    /// Trimmed build: Watch Together is removed; nothing opens or joins rooms.
+    static let removed = true
     func open(_ title: WatchTitle, copy: WatchCopy?, store: Store) {
+        guard !Self.removed else { return }
         self.store = store
         if let room, stage == .room {
             // The room already watches it, or this copy is the one the viewer went looking for.
@@ -171,6 +174,7 @@ struct WatchStation {
 
     /// Watch Together on a live channel.
     func open(_ station: WatchStation, store: Store) {
+        guard !Self.removed else { return }
         self.store = store
         let title = WatchTitle(station.channel)
         if let room, stage == .room {
@@ -185,6 +189,7 @@ struct WatchStation {
 
     /// Watch Together in the player: a room for what is playing, from where it is. In a room already, its chat.
     func open(playing channel: Channel, at position: Double, store: Store) {
+        guard !Self.removed else { return }
         if covers(channel) { chatOpen = true; return }
         self.store = store
         if channel.historyContext == nil {
@@ -199,11 +204,13 @@ struct WatchStation {
     }
     /// Whether the player can offer it: a catalog title or a live channel, not a file of the viewer's own.
     func offers(_ channel: Channel, store: Store) -> Bool {
-        channel.historyContext == nil ? channel.replay == nil && (store.openLineup(for: channel) != nil || LiveCatalog.isRoomAddress(channel.url)) : store.catalog(for: channel) != nil
+        guard !Self.removed else { return false }
+        return channel.historyContext == nil ? channel.replay == nil && (store.openLineup(for: channel) != nil || LiveCatalog.isRoomAddress(channel.url)) : store.catalog(for: channel) != nil
     }
 
     /// A link, a typed code, or a call with the host (`pass`).
     func join(_ code: String, pass: String? = nil, store: Store) {
+        guard !Self.removed else { return }
         self.store = store
         if room?.code == code { return show() }
         if room != nil { leave(closing: false) }
@@ -636,6 +643,7 @@ struct WatchStation {
     var offers: WatchPerson? { room?.shared.flatMap { $0.lends ? $0.by : nil }.flatMap { $0 == you ? nil : person($0) } }
     /// A channel of the host's: it goes with the room, so nothing keeps it.
     func isLent(_ channel: Channel) -> Bool {
+        guard !Self.removed else { return false }
         guard let station, station.isLent, channel.historyContext == nil else { return false }
         return station.channel.id == channel.id || station.lineup.position(of: channel) != nil
     }
@@ -837,6 +845,7 @@ struct WatchStation {
 
     /// The player's channel changed (`Store.playing`): another episode, another channel, or it closed.
     func playingChanged(_ channel: Channel?) {
+        guard !Self.removed else { return }
         guard room != nil else { inPlayer = false; return }
         if let channel, isRooms(channel) || (inPlayer && continues(channel)) {
             inPlayer = true
@@ -867,7 +876,7 @@ struct WatchStation {
         room?.title.isLive == true && channel.historyContext == nil && channel.replay == nil
     }
     /// The room and this player belong together: faces, words and the shared clock.
-    func covers(_ channel: Channel) -> Bool { room?.started == true && isRooms(channel) }
+    func covers(_ channel: Channel) -> Bool { Self.removed ? false : (room?.started == true && isRooms(channel)) }
 
     private func playing(_ channel: Channel) {
         guard let room else { return }
@@ -990,6 +999,7 @@ struct WatchStation {
     /// `-qaWatchOpen "<name>|<movie or tv or live>|<backdrop>"` opens a room for that title (live: a platform's room in place of the backdrop); `-qaWatchJoin <code>` joins one;
     /// `-qaWatchStart <seconds>` presses Play that long after the copy is found. With `-qaWatchRooms` and `-qaWatchName`.
     func launchForQA(_ store: Store) async {
+        guard !Self.removed else { return }
         let flags = UserDefaults.standard
         if let code = flags.string(forKey: "qaWatchJoin") { join(code, store: store) }
         else if let text = flags.string(forKey: "qaWatchOpen") {

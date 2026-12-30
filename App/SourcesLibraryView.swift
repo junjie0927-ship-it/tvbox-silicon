@@ -637,15 +637,11 @@ struct SourcesLibraryView: View {
 
     /// The pages the overview has a row for, in its order; a part with nothing in it has none, as it had no section.
     private var shownPages: [SourcesPage] {
-        var pages: [SourcesPage] = [.subscriptions, .drives, .local]
-        // The subscriptions the viewer switched off, gathered to turn back on (#6443), after the drives rather
-        // than beside Subscriptions as if it were a kind of its own (#6871), as the filter chips already order it.
+        // Trimmed build: only subscriptions, turned-off subscriptions, RSS and Manage (plus Player Layouts on iOS).
+        // Cloud Drives, Local Files, Accounts, Live TV, Music, Manga and Novels are gone.
+        var pages: [SourcesPage] = [.subscriptions]
+        // The subscriptions the viewer switched off, gathered to turn back on (#6443).
         if store.subscriptions.contains(where: { !$0.enabled }) { pages.append(.off) }
-        if !platformAccounts.isEmpty { pages.append(.accounts) }
-        if hasLive { pages.append(.live) }
-        if showsMusic { pages.append(.music) }
-        if hasManga { pages.append(.manga) }
-        if hasNovels { pages.append(.novels) }
         if hasFeeds { pages.append(.rss) }
         #if os(iOS)
         pages.append(.layouts)
@@ -848,20 +844,16 @@ struct SourcesLibraryView: View {
 
     /// The kinds this library has, in the chips' order; a kind with nothing in it has no chip.
     private var filters: [LibraryFilter] {
-        var kinds: [LibraryFilter] = [.all, .subscriptions, .drives]
+        // Trimmed build: only subscriptions (and their turned-off ones), RSS sources.
+        var kinds: [LibraryFilter] = [.all, .subscriptions]
         // A chip for the subscriptions the viewer switched off, so they can be gathered and turned back on (#6443).
         if store.subscriptions.contains(where: { !$0.enabled }) { kinds.append(.off) }
-        if !platformAccounts.isEmpty { kinds.append(.accounts) }
-        if hasLive { kinds.append(.live) }
-        if showsMusic { kinds.append(.music) }
-        if hasManga { kinds.append(.manga) }
-        if hasNovels { kinds.append(.novels) }
         if hasFeeds { kinds.append(.rss) }
         return kinds
     }
     /// Music's sources show while Music does, or while LX Music sources are added (they came with a subscription).
     private var showsMusic: Bool { !store.hiddenSections.contains(.music) || !store.lxSources.isEmpty }
-    private var hasLive: Bool { store.extrasUnlocked || !store.livePlugins.isEmpty || !store.allLiveSources.isEmpty }
+    private var hasLive: Bool { false }
     /// A comic source added by address or file has no source list behind it (#8342): the section, its page
     /// and its chip keyed on lists alone, so Comic Sources vanished once one such source was installed.
     private var hasManga: Bool { !MangaStore.shared.repositories.isEmpty || !MangaStore.shared.sources.isEmpty }
@@ -4273,17 +4265,7 @@ struct AddSourceSheet: View {
                 }
                 .disabled(adding || store.importing)
                 .accessibilityIdentifier("sources.add.lan")
-                AddSheetDivider()
-                Button { server = AListServer(name: "", address: "") } label: {
-                    AddSheetRow(symbol: "server.rack", tint: .blue, title: L10n.text("Media Server"), opensPage: false)
-                }
-                .help(L10n.text("AList, WebDAV, Emby, Plex or fnOS, shown in Cloud Files"))
-                if store.extrasUnlocked {
-                    AddSheetDivider()
-                    NavigationLink { LivePluginsView() } label: {
-                        AddSheetRow(symbol: "dot.radiowaves.left.and.right", tint: .red, title: L10n.text("Live Plugins"), opensPage: true)
-                    }
-                }
+
             }
             // A spider made into a private script to share, without the CLI (#6264).
             if store.extrasUnlocked {

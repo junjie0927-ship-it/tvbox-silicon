@@ -19,7 +19,8 @@ public enum AgentSettings {
     }
 
     public static var isEnabled: Bool {
-        get { UserDefaults.standard.bool(forKey: enabledKey) }
+        // Trimmed build: the AI assistant is removed, so it is never enabled.
+        get { false }
         set { UserDefaults.standard.set(newValue, forKey: enabledKey) }
     }
 

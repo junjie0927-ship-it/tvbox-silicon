@@ -316,7 +316,7 @@ struct RootView: View {
             #else
             // The system tab bar on every size class: iOS 26 floats it over content and
             // collapses extra sections into More, which a hand-built bar imitated poorly.
-            platformTabs.assistantHost()
+            platformTabs
             #endif
         }
         // A new language builds every page again, so each says its words in it (#9171): text is read when a page is
@@ -368,11 +368,6 @@ struct RootView: View {
             await WatchTogether.shared.launchForQA(store)
             #endif
         }
-        #if !os(tvOS)
-        .overlay(alignment: .bottomTrailing) {
-            WatchTogetherPill().padding(.trailing, 16).padding(.bottom, store.music.track == nil ? 66 : 126)
-        }
-        #endif
         .modifier(NovelListeningHost(covers: covers))
         .modifier(PlayerPresentation(playing: $store.playing))
         #if os(tvOS) || os(macOS)
@@ -955,7 +950,8 @@ struct SectionPage: View {
         if section == .home || section == .discover { marked.assistantEntry(section) }
         else { marked.assistantEntry(section).bandlessToolbar() }
         #else
-        if section == .home || section == .discover || section == .music { marked.assistantEntry(section) } else { marked }
+        // Trimmed build: the AI assistant and its entry points are removed.
+        marked
         #endif
     }
     /// Every section's page carries the reminder while incognito is on (#3021).
@@ -965,22 +961,14 @@ struct SectionPage: View {
         case .home: HomeView()
         case .discover: DiscoverView()
         case .search: GlobalSearchView()
-        case .live: LiveView()
-        case .music: MusicView()
-        case .podcasts: PodcastsView()
-        case .audiobooks: NovelShelfView(onlyAudio: true)
-        case .manga: MangaView()
-        case .novels: NovelView()
-        case .rss: FeedView()
+        // Removed in this trimmed build: these can never be shown; fall back to Watch Now.
+        case .live, .music, .podcasts, .audiobooks, .manga, .novels, .rss, .files, .messages,
+             .festival, .activity1, .activity2, .activity3: HomeView()
         case .sites: SourcesLibraryView()
-        case .files: CloudFilesView()
         case .favorites: FavoritesView()
         case .downloads: DownloadsView()
         case .history: PlaybackHistoryView()
         case .settings: SettingsView()
-        case .messages: MessagesView()
-        case .festival: FestivalSectionPage()
-        case .activity1, .activity2, .activity3: ActivitySectionPage(section: section)
         // Not pages: their tabs and rows act in place (Incognito switches, Now Playing opens the player).
         case .nowPlaying, .more, .incognito: EmptyView()
         }

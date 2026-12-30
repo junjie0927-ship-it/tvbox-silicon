@@ -1897,14 +1897,6 @@ struct FormSettingsView: View {
                 .settingsSwitch()
                 .accessibilityIdentifier("settings.hideFastLines")
                 .settingsAnchor(.playbackRow("hideFastLines"))
-                Picker(selection: Binding(get: { PreferredCloudLine(rawValue: preferredCloudLine) ?? .standard },
-                                          set: { preferredCloudLine = $0.rawValue })) {
-                    ForEach(PreferredCloudLine.allCases, id: \.self) { Text($0.title).tag($0) }
-                } label: {
-                    FormLabel(symbol: "cloud.fill", tint: .blue, title: L10n.text("Preferred Cloud Line"), subtitle: PreferredCloudLine.note)
-                }
-                .accessibilityIdentifier("settings.preferredCloudLine")
-                .settingsAnchor(.playbackRow("preferredCloudLine"))
                 Toggle(isOn: $showsSkipButton) {
                     FormLabel(symbol: "arrow.right.to.line", tint: .mint, title: L10n.text("Skip intro / outro"))
                 }
@@ -2416,15 +2408,6 @@ struct FormSettingsView: View {
                     }
                     .accessibilityIdentifier("settings.iCloud")
                     .settingsAnchor(.iCloudSync)
-                    // Builds without a Trakt app ID show it greyed out with why, instead of hiding it (#3116).
-                    Button { openRoute?(Route { AnyView(TraktAccountView()) }) } label: {
-                        StatusTile(artwork: "k-clapperboard-indigo", title: L10n.text("Trakt"),
-                                   status: !Trakt.isAvailable ? L10n.text("Not Available") : L10n.text(traktSignedIn ? "Signed In" : "Not Signed In"),
-                                   on: Trakt.isAvailable && traktSignedIn)
-                    }
-                    .disabled(!Trakt.isAvailable)
-                    .accessibilityIdentifier("settings.trakt")
-                    .settingsAnchor(.trakt)
                     Button { openRoute?(Route { AnyView(BangumiAccountView()) }) } label: {
                         StatusTile(artwork: "k-library-orange", title: L10n.text("Bangumi"), status: L10n.text(bangumiSignedIn ? "Signed In" : "Not Signed In"), on: bangumiSignedIn)
                     }
@@ -2441,7 +2424,6 @@ struct FormSettingsView: View {
                 shortcut("k-play-cyan", L10n.text("Watch Now"), id: "settings.watchNow", anchor: .watchNow) { WatchNowSettingsView() }
                 shortcut("k-sliders-indigo", L10n.text("Playback"), id: "settings.playback", anchor: .playback) { PlaybackSettingsView() }
                 shortcut("k-palette-purple", L10n.text("Appearance"), id: "settings.appearance", anchor: .appearance) { AppearanceSettingsView() }
-                shortcut("k-sparkles-indigo", L10n.text("Assistant"), id: "settings.assistant", anchor: .assistant) { AssistantSettingsView() }
             }
             .buttonStyle(SettingsCardButtonStyle())
             .settingsCardRow()
@@ -2997,8 +2979,6 @@ private extension FormSettingsView {
         }
 
         if store.extrasUnlocked {
-            add(.bilibili, title: L10n.text("Bilibili"), section: secSubs, subtitle: bilibiliSummary,
-                keywords: ["bilibili", "b站", "哔哩哔哩", "大会员"])
             add(.douyin, title: L10n.text("Douyin"), section: secSubs, subtitle: douyinSummary,
                 keywords: ["douyin", "抖音", "直播"])
             for entry in sourceSignIns {
@@ -3006,9 +2986,6 @@ private extension FormSettingsView {
                     keywords: ["account", "sign in", "登录", "账号"])
             }
         }
-        add(.cloudDrive, title: L10n.text("Cloud Drive Accounts"), section: secSubs, subtitle: cloudSummary,
-            keywords: ["cloud", "drive", "quark", "baidu", "aliyun", "uc", "115", "webdav", "alist", "网盘", "云盘", "夸克", "百度", "阿里",
-                       "baidu quality", "百度画质"])
         if let subscription = store.subscription, subscription.sites.contains(where: DriveAccess.applies(to:)) {
             add(.sourceVariables, title: L10n.text("Source Variables"), section: secSubs, subtitle: L10n.text("Cookies and sign-ins for sources"),
                 keywords: ["cookie", "env", "variable", "token", "变量", "环境变量"])
@@ -3022,25 +2999,16 @@ private extension FormSettingsView {
         if store.profile.isMain {
             add(.iCloudSync, title: L10n.text("iCloud Sync"), section: secGeneral, subtitle: SettingsNote.iCloud,
                 keywords: ["icloud", "sync", "cloudkit", "同步"])
-            if Trakt.isAvailable {
-                add(.trakt, title: L10n.text("Trakt"), section: secGeneral,
-                    keywords: ["trakt", "scrobble", "watched", "sync", "同步", "观看记录", "看过"])
-            }
             add(.bangumi, title: L10n.text("Bangumi"), section: secGeneral,
                 keywords: ["bangumi", "bgm.tv", "番组计划", "班古米", "评分", "漫画", "小说", "动画", "动漫", "番剧", "同步", "rating", "manga", "novel", "anime", "sync"])
         }
 
         add(.watchNow, title: L10n.text("Watch Now"), section: secGeneral,
             keywords: ["home", "watch now", "recommendations", "首页", "推荐", "立即观看"])
-        add(.assistant, title: L10n.text("Assistant"), section: secGeneral, subtitle: L10n.text(assistantOn ? "On" : "Off"),
-            keywords: ["assistant", "ai", "chatgpt", "openai", "gpt", "chat", "api key", "model", "mcp", "agent", "claude code", "codex", "智能体", "助手", "智能", "人工智能", "聊天", "助理", "アシスタント"])
         #if !os(tvOS)
-        // Two features What's New sent people to Settings for (#3875): the alerts' switch, and the Assistant that
-        // subtitle translation needs (the switch itself is in the player's Subtitles menu).
+        // New Episode Alerts stays (followed titles); Assistant and subtitle translation are removed in this build.
         add(.followAlerts, title: L10n.text("New Episode Alerts"), section: L10n.text("Watch Now"),
             keywords: ["new episode", "alert", "notification", "follow", "calendar", "新集", "提醒", "通知", "追剧", "关注", "更新", "新集提醒"])
-        add(.subtitleTranslation, title: L10n.text("Translate with Assistant"), section: L10n.text("Assistant"),
-            keywords: ["translate", "translation", "subtitle", "subtitles", "caption", "翻译", "字幕", "边看边翻译", "边看边译", "翻译字幕", "翻訳", "字幕翻訳", "번역", "자막"])
         #endif
         if AppIcons.isAvailable {
             add(.appIcon, title: L10n.text("App Icon"), section: secGeneral, subtitle: AppIcons.shared.title,
@@ -3179,8 +3147,6 @@ private extension FormSettingsView {
             keywords: ["progress", "bar", "time", "remaining", "进度条", "时间", "剩余"])
         add(.playbackRow("hideFastLines"), title: L10n.text("Hide Fast Lines"), section: secPlayback,
             keywords: ["fast", "line", "lines", "hide", "original", "极速", "线路", "隐藏", "原画"])
-        add(.playbackRow("preferredCloudLine"), title: L10n.text("Preferred Cloud Line"), section: secPlayback,
-            subtitle: PreferredCloudLine.note, keywords: ["cloud", "drive", "line", "preferred", "网盘", "线路", "首选"])
         add(.playbackRow("subtitleStyle"), title: L10n.text("Subtitle Style"), section: secPlayback,
             keywords: ["subtitle", "style", "font", "字幕", "样式"])
         add(.playbackRow("subtitleSources"), title: L10n.text("Subtitle Sources"), section: secPlayback,
@@ -3350,8 +3316,6 @@ private extension FormSettingsView {
             keywords: ["controls", "hide", "delay", "timer", "控件", "隐藏", "延迟"])
         add(.playbackRow("hideFastLines"), title: L10n.text("Hide Fast Lines"), section: secPlayback,
             keywords: ["fast", "line", "lines", "hide", "original", "极速", "线路", "隐藏", "原画"])
-        add(.playbackRow("preferredCloudLine"), title: L10n.text("Preferred Cloud Line"), section: secPlayback,
-            subtitle: PreferredCloudLine.note, keywords: ["cloud", "drive", "line", "preferred", "网盘", "线路", "首选"])
         add(.playbackRow("buttonSkip"), title: L10n.text("Skip intro / outro"), section: secPlayback,
             keywords: ["intro", "outro", "skip", "button", "片头", "片尾", "按钮"])
         add(.playbackRow("skipInterval"), title: L10n.text("Skip Interval"), section: secPlayback,
@@ -3828,40 +3792,6 @@ struct PlaybackSettingsView: View {
                     .settingsAnchor(.playbackRow("fullScreen"))
                 }
             }
-            // Live TV opens on the channel watched last, skipping the playlist and the channel list (#3985).
-            SettingsGroup(title: L10n.text("Live TV"), footer: L10n.text("With Play Last Channel on, opening Live TV plays the channel you watched last, from the same playlist.") + " " + L10n.text("With On-Air Badges on, favorited live rooms show whether they are broadcasting.")
-                          + " " + L10n.text("With Sort Lines by Response Time on, a channel's lines are listed quickest first. Lines not measured in the last five minutes are measured when the channel opens.")
-                          + " " + L10n.text("With Merge Channels Across Playlists on, a channel also gets the lines of channels with the same name in your other playlists, and the player moves to the next line when one fails.")) {
-                Toggle(isOn: $playsLastChannel) {
-                    FormLabel(symbol: "dot.radiowaves.left.and.right", tint: .red, title: L10n.text("Play Last Channel"))
-                }
-                .settingsSwitch()
-                .accessibilityIdentifier("settings.liveLastChannel")
-                .settingsAnchor(.playbackRow("liveLastChannel"))
-                // Whether favorited live rooms are on the air, on the Favorites page.
-                Toggle(isOn: $showsOnAirBadges) {
-                    FormLabel(symbol: "checkmark.seal.fill", tint: .green, title: L10n.text("On-Air Badges"))
-                }
-                .settingsSwitch()
-                .accessibilityIdentifier("settings.liveOnAirBadges")
-                .settingsAnchor(.playbackRow("liveOnAirBadges"))
-                // A channel's lines quickest first, in the player's list (#5516).
-                Toggle(isOn: $sortsLines) {
-                    FormLabel(symbol: "speedometer", tint: .blue, title: L10n.text("Sort Lines by Response Time"))
-                }
-                .settingsSwitch()
-                .accessibilityIdentifier("settings.liveSortLines")
-                .settingsAnchor(.playbackRow("liveSortLines"))
-                // Same-named channels of different playlists as one channel with all their lines (#5947, #5516).
-                Toggle(isOn: $mergesPlaylists) {
-                    FormLabel(symbol: "arrow.triangle.merge", tint: .indigo, title: L10n.text("Merge Channels Across Playlists"))
-                }
-                .settingsSwitch()
-                .onChange(of: mergesPlaylists) { _, _ in store.refreshLiveLineIndex() }
-                .accessibilityIdentifier("settings.liveMergePlaylists")
-                .settingsAnchor(.playbackRow("liveMergePlaylists"))
-                ChannelLogoAddressRow().settingsAnchor(.playbackRow("liveLogoAddress"))
-            }
             // The full-screen controls: which edge the lock is on (#1922), and Picture in Picture for those who
             // never want it (#1731).
             SettingsGroup(title: L10n.text("Controls"), footer: L10n.text("With Picture in Picture on, a video carries on in a small window when you leave the app.")
@@ -3968,14 +3898,6 @@ struct PlaybackSettingsView: View {
                 .settingsSwitch()
                 .accessibilityIdentifier("settings.hideFastLines")
                 .settingsAnchor(.playbackRow("hideFastLines"))
-                Picker(selection: Binding(get: { PreferredCloudLine(rawValue: preferredCloudLine) ?? .standard },
-                                          set: { preferredCloudLine = $0.rawValue })) {
-                    ForEach(PreferredCloudLine.allCases, id: \.self) { Text($0.title).tag($0) }
-                } label: {
-                    FormLabel(symbol: "cloud.fill", tint: .blue, title: L10n.text("Preferred Cloud Line"), subtitle: PreferredCloudLine.note)
-                }
-                .accessibilityIdentifier("settings.preferredCloudLine")
-                .settingsAnchor(.playbackRow("preferredCloudLine"))
             }
             // Which buttons the player shows (#3358), and one more to save the frame across from the lock (#2182).
             // Picture in Picture's button goes with its switch above.

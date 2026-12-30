@@ -18,7 +18,8 @@ enum FollowNotifications {
     /// Whether the viewer wants the alerts; the switch lives with the list it belongs to, in the Following
     /// Calendar's menu. Delivery also needs the system's permission, asked for when a series is followed.
     static let alertsEnabledKey = "followUpdateAlertsEnabled"
-    static var alertsEnabled: Bool { UserDefaults.standard.object(forKey: alertsEnabledKey) as? Bool ?? true }
+    // Trimmed build: episode/film follow alerts are removed; nothing is checked, planned or delivered.
+    static var alertsEnabled: Bool { false }
 
     private static let lastCheckKey = "followUpdateLastCheck"
     /// Checks are at most this frequent; the schedules themselves are cached for twelve hours, so a check
@@ -34,6 +35,7 @@ enum FollowNotifications {
     /// The one entry point, for the foreground and the background alike. The baseline advances even with the
     /// alerts off or permission denied, so switching them on later never announces old episodes.
     @MainActor static func checkNow(store: Store) async {
+        guard alertsEnabled else { return }
         #if os(iOS) || os(macOS)
         let defaults = UserDefaults.standard
         if let last = defaults.object(forKey: lastCheckKey) as? Date, Date().timeIntervalSince(last) < checkInterval { return }
@@ -90,6 +92,7 @@ enum FollowNotifications {
     /// Hands the coming days' alerts to the system, in place of the ones it had: after each check, when the followed
     /// list or the switch changes, and as the app leaves the screen. One at a time, each with the list as it is then.
     @MainActor static func planAhead(store: Store) async {
+        guard alertsEnabled else { return }
         let earlier = planning
         let task = Task { @MainActor in
             await earlier?.value
@@ -221,6 +224,7 @@ enum FollowNotifications {
     /// Asks for permission to notify, once, while the viewer's intent is plainest: just after they follow a
     /// series, or favorite a movie still to come. A refusal is final here — the check reads the setting and stays silent; nothing asks twice.
     static func requestAuthorizationIfNeeded() {
+        guard alertsEnabled else { return }
         #if os(iOS) || os(macOS)
         let center = UNUserNotificationCenter.current()
         center.getNotificationSettings { settings in

@@ -345,7 +345,8 @@ struct SearchFollowControl: View {
 /// ✨ AI Sort on the search page: the assistant's model orders the cards (`SearchAIRanking`). Offered only when the
 /// assistant is on and connected, so it never asks anyone to set something up.
 @MainActor enum SearchAISort {
-    static var isAvailable: Bool { AgentSettings.isEnabled && AgentSettings.connection != nil }
+    // Trimmed build: AI features are removed.
+    static var isAvailable: Bool { false }
 
     static func rank(keyword: String, cards: [SearchCard]) async throws -> SearchAIRanking.Ranking {
         guard let connection = AgentSettings.connection else {

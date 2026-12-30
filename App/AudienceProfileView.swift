@@ -20,9 +20,7 @@ struct AudienceProfileView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: Metrics.gap) {
                 card.frame(maxWidth: .infinity)
-                #if !os(tvOS)
-                if isMine { RecapCards(name: profile.map { Audience.Person(name: $0.name, avatar: nil).shownName } ?? person.shownName) }
-                #endif
+                // Trimmed build: yearly Recap cards are removed.
                 if let profile {
                     stats(profile.points)
                     if let list = profile.recommendations, !list.items.isEmpty { recommends(list) }

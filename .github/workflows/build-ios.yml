@@ -9,7 +9,7 @@ concurrency:
 
 jobs:
   build:
-    runs-on: macos-latest
+    runs-on: macos-15-intel
     timeout-minutes: 355
     steps:
       - uses: actions/checkout@v4
@@ -17,23 +17,52 @@ jobs:
       - name: Select Xcode and show environment
         run: |
           ls /Applications | grep -i xcode || true
-          if [ -d /Applications/Xcode.app ]; then sudo xcode-select -s /Applications/Xcode.app; fi
+          XC=/Applications/Xcode_26.3.app
+          if [ ! -d "$XC" ]; then XC="$(ls -d /Applications/Xcode_26*.app 2>/dev/null | sort | tail -1)"; fi
+          if [ -z "$XC" ] || [ ! -d "$XC" ]; then XC=/Applications/Xcode.app; fi
+          echo "Using $XC"
+          sudo xcode-select -s "$XC"
           xcodebuild -version
           sw_vers
           uname -m
           df -h / | tail -1
+          for t in cmake ninja autoconf automake libtool pkg-config python3 uv brew; do printf "%-12s %s\n" "$t" "$(command -v $t || echo MISSING)"; done
 
       - name: Install tools
         run: |
-          brew update >/dev/null 2>&1 || true
-          brew install xcodegen cmake ninja autoconf automake libtool pkg-config python@3.14 uv || true
-          echo "--- check tools ---"
-          which xcodegen cmake ninja uv python3.14 autoconf || true
+          set -e
+          TOOLS="$HOME/tools"; mkdir -p "$TOOLS"; echo "$TOOLS" >> "$GITHUB_PATH"
+          # xcodegen (release binary)
+          if ! command -v xcodegen >/dev/null; then
+            curl -fsSL -o /tmp/xcodegen.zip "https://github.com/yonaskolb/XcodeGen/releases/latest/download/xcodegen.zip"
+            rm -rf /tmp/xcodegen && mkdir -p /tmp/xcodegen && unzip -q /tmp/xcodegen.zip -d /tmp/xcodegen
+            cp /tmp/xcodegen/xcodegen/bin/xcodegen "$TOOLS/xcodegen"
+            cp -R /tmp/xcodegen/xcodegen/share "$TOOLS/share" 2>/dev/null || true
+            chmod +x "$TOOLS/xcodegen"
+          fi
+          # uv (for python 3.14 host)
+          if ! command -v uv >/dev/null; then
+            curl -fsSL https://astral.sh/uv/install.sh | sh
+            cp "$HOME/.local/bin/uv" "$TOOLS/uv"
+          fi
+          # cmake / ninja if missing
+          if ! command -v cmake >/dev/null; then
+            curl -fsSL -o /tmp/cmake.tar.gz "https://github.com/Kitware/CMake/releases/download/v3.31.6/cmake-3.31.6-macos-universal.tar.gz"
+            tar -xzf /tmp/cmake.tar.gz -C /tmp && cp -R /tmp/cmake-3.31.6-macos-universal/CMake.app/Contents/bin/* "$TOOLS/"
+          fi
+          if ! command -v ninja >/dev/null; then
+            curl -fsSL -o "$TOOLS/ninja" "https://github.com/ninja-build/ninja/releases/latest/download/ninja-mac.zip" && chmod +x "$TOOLS/ninja" || true
+          fi
+          "$TOOLS/uv" python install 3.14
+          echo "HOST_PYTHON=$("$TOOLS/uv" python find 3.14)" >> "$GITHUB_ENV"
+          xcodegen --version || true
           cmake --version | head -1
+          ninja --version || true
 
-      - name: Setup JDK 19 and Maven
+      - name: Setup JDK 19 (x64) and Maven
         run: |
-          curl -fsSL -o /tmp/jdk19.tar.gz "https://api.adoptium.net/v3/binary/latest/19/ga/mac/aarch64/jdk/hotspot/normal/eclipse"
+          set -e
+          curl -fsSL -o /tmp/jdk19.tar.gz "https://api.adoptium.net/v3/binary/latest/19/ga/mac/x64/jdk/hotspot/normal/eclipse"
           mkdir -p "$HOME/jdk19" && tar -xzf /tmp/jdk19.tar.gz -C "$HOME/jdk19" --strip-components=1
           echo "JAVA_HOME=$HOME/jdk19" >> "$GITHUB_ENV"
           echo "$HOME/jdk19/bin" >> "$GITHUB_PATH"
@@ -42,6 +71,16 @@ jobs:
           tar -xzf /tmp/maven.tar.gz -C build/tools
           echo "$PWD/build/tools/apache-maven-3.9.9/bin" >> "$GITHUB_PATH"
           "$HOME/jdk19/bin/java" -version
+
+      - name: Download x64 boot JDK 26 for on-device JVM build
+        run: |
+          set -e
+          BOOTDIR="$PWD/build/apple-runtime/boot-jdk"
+          mkdir -p "$BOOTDIR"
+          curl -fsSL -o /tmp/bootjdk26.tar.gz "https://github.com/adoptium/temurin26-binaries/releases/download/jdk-26.0.2.1%2B1/OpenJDK26U-jdk_x64_mac_hotspot_26.0.2.1_1.tar.gz"
+          tar -xzf /tmp/bootjdk26.tar.gz -C "$BOOTDIR"
+          ls "$BOOTDIR"
+          "$BOOTDIR/jdk-26.0.2.1+1/Contents/Home/bin/java" -version
 
       - name: Restore build caches
         uses: actions/cache@v4

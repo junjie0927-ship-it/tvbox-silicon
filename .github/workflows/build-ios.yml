@@ -63,7 +63,10 @@ jobs:
         run: |
           set -e
           curl -fsSL -o /tmp/jdk19.tar.gz "https://api.adoptium.net/v3/binary/latest/19/ga/mac/x64/jdk/hotspot/normal/eclipse"
-          mkdir -p "$HOME/jdk19" && tar -xzf /tmp/jdk19.tar.gz -C "$HOME/jdk19" --strip-components=1
+          rm -rf /tmp/jdk19 && mkdir -p /tmp/jdk19 && tar -xzf /tmp/jdk19.tar.gz -C /tmp/jdk19
+          JH="$(find /tmp/jdk19 -type d -path '*/Contents/Home' | head -1)"
+          echo "JDK19 home: $JH"
+          rm -rf "$HOME/jdk19" && ln -s "$JH" "$HOME/jdk19"
           echo "JAVA_HOME=$HOME/jdk19" >> "$GITHUB_ENV"
           echo "$HOME/jdk19/bin" >> "$GITHUB_PATH"
           mkdir -p build/tools
